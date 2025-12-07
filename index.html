@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>極限運算挑戰 (Math Rush)</title>
+    <style>
+        :root {
+            --primary: #2c3e50;
+            --accent: #e74c3c;
+            --success: #27ae60;
+            --bg: #ecf0f1;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            color: var(--primary);
+        }
+
+        h1 { margin-bottom: 10px; }
+
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            width: 100%;
+            max-width: 600px;
+            text-align: center;
+        }
+
+        /* 儀表板區域 */
+        .dashboard {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 20px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            padding: 10px;
+            background: #f8f9fa;
+            border-radius: 8px;
+        }
+
+        .timer { color: var(--accent); }
+        .score { color: var(--success); }
+
+        /* 目標顯示 */
+        .target-box {
+            font-size: 2.5rem;
+            margin: 20px 0;
+            color: var(--primary);
+        }
+        .target-box span {
+            font-size: 3.5rem;
+            color: var(--accent);
+            font-weight: 800;
+        }
+
+        /* 遊戲區域 */
+        .game-area {
+            min-height: 250px;
+        }
+
+        .numbers-container {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .num-btn {
+            width: 70px;
+            height: 70px;
+            border-radius: 50%;
+            border: 3px solid #bdc3c7;
+            background: white;
+            font-size: 1.5rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+            color: var(--primary);
+        }
+
+        .num-btn:hover { transform: scale(1.1); border-color: var(--primary); }
+        .num-btn.selected {
+            background-color: var(--primary);
+            color: white;
+            border-color: var(--primary);
+            transform: scale(1.1);
+        }
+
+        .operators-container {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .op-btn {
+            width: 50px;
+            height: 50px;
+            border-radius: 8px;
+            border: none;
+            background: #bdc3c7;
+            font-size: 1.5rem;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+
+        .op-btn:hover { background: #95a5a6; }
+        .op-btn.selected { background: var(--accent); color: white; }
+
+        /* 控制按鈕 */
+        .controls {
+            margin-top: 20px;
+            border-top: 1px solid #eee;
+            padding-top: 20px;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            font-size: 1rem;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 0 5px;
+            color: white;
+        }
+
+        .btn-reset { background-color: #f39c12; }
+        .btn-skip { background-color: #7f8c8d; }
+        .btn-start { background-color: var(--success); font-size: 1.5rem; padding: 15px 40px;}
+
+        /* 結束畫面 Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8);
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 40px;
+            border-radius: 15px;
+            text-align: center;
+            max-width: 500px;
+            width: 90%;
+        }
+
+        .final-score { font-size: 4rem; color: var(--accent); margin: 10px 0; }
+        .evaluation { font-size: 1.5rem; margin-bottom: 20px; color: var(--primary); }
+        
+        .hidden { display: none; }
+        .fade-in { animation: fadeIn 0.5s; }
+        
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+    </style>
+</head>
+<body>
+
+    <h1>極限運算挑戰</h1>
+
+    <div id="start-screen" class="container">
+        <h2>四則運算挑戰賽</h2>
+        <p>規則：</p>
+        <ul style="text-align: left; display: inline-block;">
+            <li>你有 5 個初始數字。</li>
+            <li>選擇兩個數字與一個運算符號進行合併。</li>
+            <li>運算結果會放回數字池中。</li>
+            <li>最終目標是讓其中一個數字等於「目標數值」。</li>
+            <li>限時 5 分鐘！</li>
+        </ul>
+        <br><br>
+        <button class="btn btn-start" onclick="startGame()">開始挑戰</button>
+    </div>
+
+    <div id="game-screen" class="container hidden">
+        <div class="dashboard">
+            <div>剩餘時間: <span id="timer" class="timer">04:00</span></div>
+            <div>答對題數: <span id="score">0</span></div>
+        </div>
+
+        <div class="target-box">
+            目標: <span id="target-num">?</span>
+        </div>
+
+        <div class="game-area">
+            <div class="numbers-container" id="numbers-pool">
+                </div>
+
+            <div class="operators-container">
+                <button class="op-btn" onclick="selectOp('+')">+</button>
+                <button class="op-btn" onclick="selectOp('-')">-</button>
+                <button class="op-btn" onclick="selectOp('×')">×</button>
+                <button class="op-btn" onclick="selectOp('÷')">÷</button>
+            </div>
+            
+            <p id="message" style="height: 20px; color: #7f8c8d; font-size: 0.9rem;">請選擇第一個數字</p>
+        </div>
+
+        <div class="controls">
+            <button class="btn btn-reset" onclick="resetRound()">重置本題</button>
+            <button class="btn btn-skip" onclick="skipRound()">跳過 (-1分)</button>
+        </div>
+    </div>
+
+    <div id="end-modal" class="modal">
+        <div class="modal-content">
+            <h2>時間到！</h2>
+            <p>你的最終成績</p>
+            <div class="final-score" id="final-score-display">0</div>
+            <div class="evaluation" id="evaluation-text">計算新手</div>
+            <div id="stats-detail" style="margin-bottom:20px; color:#555;"></div>
+            <button class="btn btn-start" onclick="location.reload()">再玩一次</button>
+        </div>
+    </div>
+
+<script>
+    // 遊戲狀態變數
+    let score = 0;
+    let totalQuestions = 0;
+    let timeRemaining = 300; // 5分鐘 = 300秒
+    let timerInterval;
+    
+    // 當前題目數據
+    let currentTarget = 0;
+    let initialNumbers = []; // 保存初始狀態以便重置
+    let currentNumbers = []; // 當前池中的數字
+    
+    // 玩家操作狀態
+    let firstNumIndex = null;
+    let selectedOperator = null;
+
+    // 開始遊戲
+    function startGame() {
+        document.getElementById('start-screen').classList.add('hidden');
+        document.getElementById('game-screen').classList.remove('hidden');
+        document.getElementById('game-screen').classList.add('fade-in');
+        
+        score = 0;
+        timeRemaining = 300;
+        updateScore();
+        
+        timerInterval = setInterval(updateTimer, 1000);
+        nextLevel();
+    }
+
+    // 更新計時器
+    function updateTimer() {
+        timeRemaining--;
+        const minutes = Math.floor(timeRemaining / 60);
+        const seconds = timeRemaining % 60;
+        document.getElementById('timer').innerText = 
+            `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+        
+        if (timeRemaining <= 0) {
+            endGame();
+        }
+    }
+
+    // 生成新題目 (保證有解的核心邏輯)
+    function nextLevel() {
+        totalQuestions++;
+        resetSelection();
+        
+        // 1. 隨機生成 5 個 1~13 之間的基礎數字 (避免數字太大運算困難)
+        let nums = [];
+        for(let i=0; i<5; i++) {
+            nums.push(Math.floor(Math.random() * 13) + 1);
+        }
+        
+        // 保存初始題目，用於顯示和重置
+        initialNumbers = [...nums]; 
+        
+        // 2. 模擬運算過程來產生 Target
+        // 這確保了 Target 一定可以由這 5 個數字算出
+        let simNums = [...nums];
+        while(simNums.length > 1) {
+            // 隨機選兩個
+            let idx1 = Math.floor(Math.random() * simNums.length);
+            let val1 = simNums[idx1];
+            simNums.splice(idx1, 1);
+            
+            let idx2 = Math.floor(Math.random() * simNums.length);
+            let val2 = simNums[idx2];
+            simNums.splice(idx2, 1);
+            
+            // 隨機選運算 (加減乘，除法只在整除時使用)
+            let ops = ['+', '-', '*'];
+            if (val2 !== 0 && val1 % val2 === 0) ops.push('/');
+            if (val1 !== 0 && val2 % val1 === 0) ops.push('/');
+            
+            let op = ops[Math.floor(Math.random() * ops.length)];
+            let result = 0;
+            
+            if (op === '+') result = val1 + val2;
+            else if (op === '-') result = Math.abs(val1 - val2); // 保持正數比較簡單
+            else if (op === '*') result = val1 * val2;
+            else if (op === '/') result = (val1 >= val2) ? val1 / val2 : val2 / val1;
+            
+            // 限制中間結果不要太大 (例如超過 200)，不然太難算，如果太大就重來
+            if (result > 200) {
+                nextLevel(); // 遞迴重來
+                return;
+            }
+            
+            simNums.push(result);
+        }
+        
+        currentTarget = simNums[0];
+        
+        // 設定 UI
+        document.getElementById('target-num').innerText = currentTarget;
+        currentNumbers = [...initialNumbers];
+        renderNumbers();
+    }
+
+    // 渲染數字按鈕
+    function renderNumbers() {
+        const container = document.getElementById('numbers-pool');
+        container.innerHTML = '';
+        
+        currentNumbers.forEach((num, index) => {
+            let btn = document.createElement('button');
+            btn.className = 'num-btn';
+            btn.innerText = num;
+            if (index === firstNumIndex) btn.classList.add('selected');
+            
+            btn.onclick = () => handleNumberClick(index);
+            container.appendChild(btn);
+        });
+        
+        checkWinCondition();
+    }
+
+    // 處理數字點擊
+    function handleNumberClick(index) {
+        setMessage("");
+        
+        // 如果還沒選第一個數字
+        if (firstNumIndex === null) {
+            firstNumIndex = index;
+            renderNumbers();
+            setMessage("請選擇運算符號");
+            return;
+        }
+        
+        // 如果點擊了同一個數字 -> 取消選擇
+        if (firstNumIndex === index) {
+            firstNumIndex = null;
+            selectedOperator = null;
+            clearOpSelection();
+            renderNumbers();
+            setMessage("已取消選擇");
+            return;
+        }
+        
+        // 如果選了第二個數字，但還沒選符號
+        if (selectedOperator === null) {
+            // 切換選擇到這個數字
+            firstNumIndex = index;
+            renderNumbers();
+            return;
+        }
+        
+        // 已選第一個數字 + 運算符號 + 現在點了第二個數字 -> 執行運算
+        executeOperation(firstNumIndex, index);
+    }
+
+    // 選擇運算符號
+    function selectOp(op) {
+        if (firstNumIndex === null) {
+            setMessage("請先選擇一個數字！");
+            return;
+        }
+        selectedOperator = op;
+        
+        // UI 更新
+        document.querySelectorAll('.op-btn').forEach(btn => btn.classList.remove('selected'));
+        event.target.classList.add('selected');
+        setMessage(`選擇了 ${op}，請選擇第二個數字`);
+    }
+
+    // 執行運算
+    function executeOperation(idx1, idx2) {
+        let n1 = currentNumbers[idx1];
+        let n2 = currentNumbers[idx2];
+        let result = 0;
+        let valid = true;
+
+        switch(selectedOperator) {
+            case '+': result = n1 + n2; break;
+            case '-': result = n1 - n2; break; // 允許負數? 題目設定回歸數值，通常負數會讓難度劇增，這裡暫時允許
+            case '×': result = n1 * n2; break;
+            case '÷': 
+                if (n2 === 0) { setMessage("不能除以 0"); valid = false; }
+                else if (n1 % n2 !== 0) { setMessage("只能進行整除運算"); valid = false; }
+                else result = n1 / n2; 
+                break;
+        }
+
+        if (!valid) return;
+
+        // 移除舊數字，加入新結果
+        // 注意：要先刪除 index 大的，再刪除 index 小的，避免索引跑掉
+        let removeIdx1 = Math.max(idx1, idx2);
+        let removeIdx2 = Math.min(idx1, idx2);
+        
+        currentNumbers.splice(removeIdx1, 1);
+        currentNumbers.splice(removeIdx2, 1);
+        currentNumbers.push(result);
+
+        // 重置選擇狀態
+        resetSelection();
+        renderNumbers();
+    }
+
+    function resetSelection() {
+        firstNumIndex = null;
+        selectedOperator = null;
+        clearOpSelection();
+        setMessage("請選擇第一個數字");
+    }
+
+    function clearOpSelection() {
+        document.querySelectorAll('.op-btn').forEach(btn => btn.classList.remove('selected'));
+    }
+
+    function setMessage(msg) {
+        document.getElementById('message').innerText = msg;
+    }
+
+    // 檢查是否達成目標
+    function checkWinCondition() {
+        // 檢查是否有任何一個數字等於目標
+        if (currentNumbers.includes(currentTarget)) {
+            score++;
+            updateScore();
+            setTimeout(() => {
+                alert("答對了！進入下一題");
+                nextLevel();
+            }, 100);
+        } else if (currentNumbers.length === 1 && currentNumbers[0] !== currentTarget) {
+            // 只剩一個數字且不對 -> 死局
+            setMessage("運算結束，未達成目標。請重置。");
+        }
+    }
+
+    // 重置本局
+    function resetRound() {
+        currentNumbers = [...initialNumbers];
+        resetSelection();
+        renderNumbers();
+    }
+
+    // 跳過
+    function skipRound() {
+        // 這裡可以設定不扣分或扣分，根據需求 "給予評分"
+        // 暫定跳過不加分
+        nextLevel();
+    }
+
+    function updateScore() {
+        document.getElementById('score').innerText = score;
+    }
+
+    // 遊戲結束
+    function endGame() {
+        clearInterval(timerInterval);
+        document.getElementById('end-modal').style.display = 'flex';
+        document.getElementById('final-score-display').innerText = score;
+        
+        let evalText = "";
+        let color = "";
+        
+        if (score >= 20) { evalText = "S 級 - 運算之神！"; color = "#e74c3c"; }
+        else if (score >= 15) { evalText = "A 級 - 超級大腦"; color = "#e67e22"; }
+        else if (score >= 10) { evalText = "B 級 - 反應不錯"; color = "#f1c40f"; }
+        else if (score >= 5) { evalText = "C 級 - 再接再厲"; color = "#3498db"; }
+        else { evalText = "D 級 - 需要多練習喔"; color = "#95a5a6"; }
+        
+        document.getElementById('evaluation-text').innerText = evalText;
+        document.getElementById('evaluation-text').style.color = color;
+        
+        document.getElementById('stats-detail').innerText = `總共挑戰題數: ${totalQuestions-1} (跳過或未完成: ${totalQuestions-1-score})`;
+    }
+
+</script>
+</body>
+</html>
